@@ -1,1 +1,0 @@
-Green Belt Time Study V3 PWA. Publish folder to GitHub Pages or open index.html locally.
