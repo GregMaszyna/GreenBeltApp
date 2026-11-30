@@ -1,0 +1,336 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DC Time Study — Green Belt Measure Tool</title>
+  <!-- Load Inter Font for crisp industrial legibility -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Load Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Configure Tailwind theme to use Inter as default sans font
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-900 font-sans antialiased h-[100dvh] w-full overflow-hidden flex flex-col selection:bg-blue-200">
+
+  <!-- ===================================================================== -->
+  <!-- TOP NAVIGATION BAR (~48px) -->
+  <!-- ===================================================================== -->
+  <header class="h-12 shrink-0 bg-slate-900 text-white px-2.5 sm:px-4 flex items-center justify-between gap-2 shadow-md z-30">
+    <!-- Brand / Title -->
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-7 h-7 rounded-lg bg-emerald-500 flex items-center justify-center shrink-0 shadow-sm">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="13" r="8"></circle>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4l2.5 2.5M9 2h6"></path>
+        </svg>
+      </div>
+      <span class="font-extrabold text-sm sm:text-base tracking-tight truncate">DC Time Study</span>
+    </div>
+
+    <!-- Top Right Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- Quick Void Button (Visible only while a run is actively running) -->
+      <button
+        id="btnTopVoid"
+        type="button"
+        class="hidden items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-600/90 hover:bg-red-600 active:scale-95 text-white text-xs font-bold tracking-wide transition touch-manipulation select-none"
+        aria-label="Void active run"
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+        <span>Void</span>
+      </button>
+
+      <!-- Log (N) Toggle Button -->
+      <button
+        id="btnTopLog"
+        type="button"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 active:scale-95 text-white text-xs font-bold tracking-wide transition touch-manipulation select-none"
+      >
+        <svg class="w-3.5 h-3.5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+        </svg>
+        <span id="topLogLabel">Log (0)</span>
+      </button>
+
+      <!-- Quick Save CSV Button -->
+      <button
+        id="btnTopCsv"
+        type="button"
+        disabled
+        class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-xs font-bold tracking-wide transition touch-manipulation select-none"
+        aria-label="Save CSV"
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path>
+        </svg>
+        <span>CSV</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 1: MAIN TIMER SCREEN (2x4 INDUSTRIAL TILE GRID) -->
+  <!-- ===================================================================== -->
+  <main id="screenTimer" class="flex-1 min-h-0 w-full max-w-2xl mx-auto p-2.5 sm:p-3 grid grid-cols-2 grid-rows-4 gap-2.5 sm:gap-3 select-none">
+
+    <!-- Row 1 Left: START -->
+    <button
+      id="tileStart"
+      type="button"
+      class="relative w-full h-full rounded-2xl bg-[#09B009] border-2 border-black/25 shadow-md flex flex-col items-center justify-center p-2 text-white transition-all duration-100 active:scale-[0.97] touch-manipulation select-none focus:outline-none"
+    >
+      <span id="startLabel" class="text-2xl sm:text-3xl font-black uppercase tracking-wider [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">START</span>
+      <span id="startSubLabel" class="hidden mt-1 text-xs font-bold uppercase tracking-widest text-white/90">TIMING ACTIVE</span>
+    </button>
+
+    <!-- Row 1 Right: OPEN BOX -->
+    <button
+      id="tile-openBox"
+      data-step="openBox"
+      type="button"
+      class="step-tile relative w-full h-full rounded-2xl bg-[#C13FA3] border-2 border-black/25 shadow-md flex flex-col items-center justify-center p-2 text-white transition-all duration-100 active:scale-[0.97] touch-manipulation select-none focus:outline-none"
+    >
+      <!-- Repeat visit count badge (shown when > 1) -->
+      <span id="visits-openBox" class="hidden absolute top-2 left-2.5 px-1.5 py-0.5 rounded-md bg-black/35 text-white text-[11px] font-black tracking-tight tabular-nums">×2</span>
+      <!-- Live pulsing dot indicator (shown when active) -->
+      <span class="active-indicator hidden absolute top-2.5 right-2.5 flex h-4 w-4 items-center justify-center">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-85"></span>
+        <span class="relative inline-flex rounded-full h-3 w-3 bg-white border-2 border-slate-900"></span>
+      </span>
+      <span class="text-base sm:text-xl font-extrabold uppercase tracking-wide text-center leading-tight [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">OPEN BOX</span>
+      <span id="time-openBox" class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">0s</span>
+    </button>
+
+    <!-- Row 2 Left: DETRASH -->
+    <button
+      id="tile-detrash"
+      data-step="detrash"
+      type="button"
+      class="step-tile relative w-full h-full rounded-2xl bg-[#E86A00] border-2 border-black/25 shadow-md flex flex-col items-center justify-center p-2 text-white transition-all duration-100 active:scale-[0.97] touch-manipulation select-none focus:outline-none"
+    >
+      <span id="visits-detrash" class="hidden absolute top-2 left-2.5 px-1.5 py-0.5 rounded-md bg-black/35 text-white text-[11px] font-black tracking-tight tabular-nums">×2</span>
+      <span class="active-indicator hidden absolute top-2.5 right-2.5 flex h-4 w-4 items-center justify-center">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-85"></span>
+        <span class="relative inline-flex rounded-full h-3 w-3 bg-white border-2 border-slate-900"></span>
+      </span>
+      <span class="text-base sm:text-xl font-extrabold uppercase tracking-wide text-center leading-tight [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">DETRASH</span>
+      <span id="time-detrash" class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">0s</span>
+    </button>
+
+    <!-- Row 2 Right: HANG ON THE HANGER -->
+    <button
+      id="tile-hangHanger"
+      data-step="hangHanger"
+      type="button"
+      class="step-tile relative w-full h-full rounded-2xl bg-[#0BB0E3] border-2 border-black/25 shadow-md flex flex-col items-center justify-center p-2 text-white transition-all duration-100 active:scale-[0.97] touch-manipulation select-none focus:outline-none"
+    >
+      <span id="visits-hangHanger" class="hidden absolute top-2 left-2.5 px-1.5 py-0.5 rounded-md bg-black/35 text-white text-[11px] font-black tracking-tight tabular-nums">×2</span>
+      <span class="active-indicator hidden absolute top-2.5 right-2.5 flex h-4 w-4 items-center justify-center">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-85"></span>
+        <span class="relative inline-flex rounded-full h-3 w-3 bg-white border-2 border-slate-900"></span>
+      </span>
+      <span class="text-base sm:text-xl font-extrabold uppercase tracking-wide text-center leading-tight [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">HANG ON THE<br />HANGER</span>
+      <span id="time-hangHanger" class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">0s</span>
+    </button>
+
+    <!-- Row 3 Left: TICKET & SECURITY TAG -->
+    <button
+      id="tile-ticketTag"
+      data-step="ticketTag"
+      type="button"
+      class="step-tile relative w-full h-full rounded-2xl bg-[#969696] border-2 border-black/25 shadow-md flex flex-col items-center justify-center p-2 text-white transition-all duration-100 active:scale-[0.97] touch-manipulation select-none focus:outline-none"
+    >
+      <span id="visits-ticketTag" class="hidden absolute top-2 left-2.5 px-1.5 py-0.5 rounded-md bg-black/35 text-white text-[11px] font-black tracking-tight tabular-nums">×2</span>
+      <span class="active-indicator hidden absolute top-2.5 right-2.5 flex h-4 w-4 items-center justify-center">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-85"></span>
+        <span class="relative inline-flex rounded-full h-3 w-3 bg-white border-2 border-slate-900"></span>
+      </span>
+      <span class="text-sm sm:text-lg font-extrabold uppercase tracking-wide text-center leading-tight [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]">TICKET &amp; SECURITY<br />TAG</span>
+      <span id="time-ticketTag" class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,0.35)]">0s</span>
+    </button>
+
+    <!-- Row 3 Right: HANG ONTO JET -->
+    <button
+      id="tile-hangJet"
+      data-step="hangJet"
+      type="button"
+      class="step-tile relative w-full h-full rounded-2xl bg-[#EAA800] border-2 border-black/25 shadow-md flex flex-col items-center justify-center p-2 text-white transition-all duration-100 active:scale-[0.97] touch-manipulation select-none focus:outline-none"
+    >
+      <span id="visits-hangJet" class="hidden absolute top-2 left-2.5 px-1.5 py-0.5 rounded-md bg-black/35 text-white text-[11px] font-black tracking-tight tabular-nums">×2</span>
+      <span class="active-indicator hidden absolute top-2.5 right-2.5 flex h-4 w-4 items-center justify-center">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-90"></span>
+        <span class="relative inline-flex rounded-full h-3 w-3 bg-white border-2 border-slate-900"></span>
+      </span>
+      <span class="text-base sm:text-xl font-extrabold uppercase tracking-wide text-center leading-tight [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]">HANG ONTO JET</span>
+      <span id="time-hangJet" class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]">0s</span>
+    </button>
+
+    <!-- Row 4 Left: TOTAL (Display Only) -->
+    <div
+      id="tileTotal"
+      role="status"
+      aria-live="polite"
+      class="w-full h-full rounded-2xl bg-[#157BB8] border-2 border-black/25 shadow-md flex flex-col items-center justify-center p-2 text-white select-none"
+    >
+      <span class="text-base sm:text-xl font-extrabold uppercase tracking-wider [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">TOTAL</span>
+      <span id="time-total" class="mt-1.5 text-2xl sm:text-3xl font-black tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">0s</span>
+    </div>
+
+    <!-- Row 4 Right: END -->
+    <button
+      id="tileEnd"
+      type="button"
+      disabled
+      class="w-full h-full rounded-2xl bg-[#D62C00] border-2 border-black/25 shadow-md flex flex-col items-center justify-center p-2 text-white transition-all duration-100 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100 touch-manipulation select-none focus:outline-none"
+    >
+      <span class="text-2xl sm:text-3xl font-black uppercase tracking-wider [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">END</span>
+    </button>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- SCREEN 2: BOX CLASSIFICATION & SAVE FORM -->
+  <!-- ===================================================================== -->
+  <section id="screenForm" class="hidden flex-1 min-h-0 w-full overflow-y-auto bg-slate-100">
+    <div class="w-full max-w-2xl mx-auto p-3 sm:p-4 pb-8 space-y-3.5">
+
+      <!-- Compact Captured Timing Summary Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-2.5">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Box Study Complete</p>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Classify &amp; Save Box</h2>
+          </div>
+          <div class="px-3.5 py-1.5 rounded-xl bg-[#157BB8] text-white text-right shadow-sm">
+            <span class="block text-[10px] font-bold uppercase tracking-wider opacity-90">Total Time</span>
+            <span id="summaryTotal" class="text-xl font-black tabular-nums leading-none">0s</span>
+          </div>
+        </div>
+        <!-- 5 Color-Coded Step Pills -->
+        <div class="grid grid-cols-5 gap-1.5">
+          <div class="rounded-xl bg-[#C13FA3] text-white px-1 py-1.5 text-center shadow-sm">
+            <div class="text-[9px] sm:text-[10px] font-bold uppercase truncate opacity-95">Open</div>
+            <div id="pill-openBox" class="text-sm sm:text-base font-black tabular-nums">0s</div>
+          </div>
+          <div class="rounded-xl bg-[#E86A00] text-white px-1 py-1.5 text-center shadow-sm">
+            <div class="text-[9px] sm:text-[10px] font-bold uppercase truncate opacity-95">Detrash</div>
+            <div id="pill-detrash" class="text-sm sm:text-base font-black tabular-nums">0s</div>
+          </div>
+          <div class="rounded-xl bg-[#0BB0E3] text-white px-1 py-1.5 text-center shadow-sm">
+            <div class="text-[9px] sm:text-[10px] font-bold uppercase truncate opacity-95">Hanger</div>
+            <div id="pill-hangHanger" class="text-sm sm:text-base font-black tabular-nums">0s</div>
+          </div>
+          <div class="rounded-xl bg-[#969696] text-white px-1 py-1.5 text-center shadow-sm">
+            <div class="text-[9px] sm:text-[10px] font-bold uppercase truncate opacity-95">Ticket</div>
+            <div id="pill-ticketTag" class="text-sm sm:text-base font-black tabular-nums">0s</div>
+          </div>
+          <div class="rounded-xl bg-[#EAA800] text-white px-1 py-1.5 text-center shadow-sm">
+            <div class="text-[9px] sm:text-[10px] font-bold uppercase truncate [text-shadow:0_1px_2px_rgba(0,0,0,0.4)]">Jet</div>
+            <div id="pill-hangJet" class="text-sm sm:text-base font-black tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,0.4)]">0s</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Validation Alert Banner (inline, replaces alert()) -->
+      <div id="formErrorBanner" class="hidden rounded-xl bg-red-50 border border-red-300 text-red-800 px-3.5 py-2.5 text-sm font-semibold flex items-center gap-2">
+        <svg class="w-5 h-5 text-red-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"></path>
+        </svg>
+        <span id="formErrorText">Please complete all required fields.</span>
+      </div>
+
+      <!-- Classification Form -->
+      <form id="boxForm" novalidate class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+
+        <!-- 1. Product Group -->
+        <div>
+          <label for="fieldProductGroup" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">
+            Product Group <span class="text-red-500">*</span>
+          </label>
+          <select
+            id="fieldProductGroup"
+            required
+            class="w-full h-12 px-3.5 rounded-xl bg-slate-50 border-2 border-slate-300 text-slate-900 text-base font-semibold focus:border-blue-600 focus:bg-white focus:outline-none transition"
+          >
+            <option value="">-- Select Product Group --</option>
+            <option value="Knitwear">Knitwear</option>
+            <option value="Jackets">Jackets</option>
+            <option value="Coats">Coats</option>
+            <option value="Dresses">Dresses</option>
+            <option value="Shirts">Shirts</option>
+            <option value="Blouses">Blouses</option>
+            <option value="T-Shirts">T-Shirts</option>
+            <option value="Trousers">Trousers</option>
+            <option value="Skirts">Skirts</option>
+            <option value="Sport Tops">Sport Tops</option>
+            <option value="Sport Bottoms">Sport Bottoms</option>
+          </select>
+        </div>
+
+        <!-- 2 & 3. Complexity Class & Shift (2-column compact row) -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="fieldComplexity" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">
+              Complexity Class <span class="text-red-500">*</span>
+            </label>
+            <select
+              id="fieldComplexity"
+              required
+              class="w-full h-12 px-3 rounded-xl bg-slate-50 border-2 border-slate-300 text-slate-900 text-base font-semibold focus:border-blue-600 focus:bg-white focus:outline-none transition"
+            >
+              <option value="">-- Select --</option>
+              <option value="PC1">PC1</option>
+              <option value="PC2">PC2</option>
+              <option value="PC3">PC3</option>
+              <option value="PC4">PC4</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="fieldShift" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">
+              Shift <span class="text-red-500">*</span>
+            </label>
+            <select
+              id="fieldShift"
+              required
+              class="w-full h-12 px-3 rounded-xl bg-slate-50 border-2 border-slate-300 text-slate-900 text-base font-semibold focus:border-blue-600 focus:bg-white focus:outline-none transition"
+            >
+              <option value="">-- Select --</option>
+              <option value="Early">Early</option>
+              <option value="Late">Late</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 4. Total Units + Live Sec/Unit Badge -->
+        <div>
+          <label for="fieldTotalUnits" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">
+            Total Units in Box <span class="text-red-500">*</span>
+          </label>
+          <div class="flex items-stretch gap-2.5">
+            <input
+              id="fieldTotalUnits"
+              type="number"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              min="1"
+              step="1"
+              placeholder="e.g. 12"
+              required
+              class="flex-1 min-w-0 h-12 p
