@@ -1,0 +1,3084 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#111827" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DC TimeStudy" />
+  <title>DC Time Study — Detrashing Measure App</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <style>
+    :root {
+      --bg-app: #111827;
+      --bg-panel: #1f2937;
+      --bg-input: #111827;
+      --border-subtle: #374151;
+      --text-main: #f9fafb;
+      --text-muted: #9ca3af;
+
+      --tile-start: #00b000;
+      --tile-open: #c13b9c;
+      --tile-detrash: #ef6a00;
+      --tile-hanger: #00b3eb;
+      --tile-tag: #959ba2;
+      --tile-jet: #f2be00;
+      --tile-total: #197cb8;
+      --tile-end: #d42a00;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    input, select, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      height: 100dvh;
+      max-width: 560px;
+      margin: 0 auto;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    .err-banner {
+      display: none;
+      background: #991b1b;
+      color: #fee2e2;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 12px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .err-banner.show {
+      display: block;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #0b101b;
+      border-bottom: 1px solid #1f2937;
+      flex-shrink: 0;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #6b7280;
+      flex-shrink: 0;
+      transition: background 0.2s ease;
+    }
+
+    .status-dot.running {
+      background: #22c55e;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.28);
+      animation: pulse-dot 1.2s infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(1.2); }
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .chip-btn {
+      appearance: none;
+      border: 1px solid #374151;
+      background: #1f2937;
+      color: #f9fafb;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .chip-btn:active {
+      transform: scale(0.96);
+    }
+
+    .chip-btn.accent {
+      background: #1d4ed8;
+      border-color: #2563eb;
+    }
+
+    .chip-btn.danger-ghost {
+      color: #fca5a5;
+      border-color: #4b2329;
+      background: #241418;
+    }
+
+    .badge-count {
+      background: #3b82f6;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      min-width: 20px;
+      text-align: center;
+    }
+
+    .view {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      flex-direction: column;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    /* SCREEN 1: 2x4 Timer Grid */
+    .timer-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: repeat(4, 1fr);
+      gap: 10px;
+      padding: 10px;
+      background: #f3f4f6;
+      min-height: 0;
+    }
+
+    .tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      border-radius: 18px;
+      border: 2.5px solid #1f2937;
+      padding: 10px 8px;
+      color: #ffffff;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22);
+      overflow: hidden;
+    }
+
+    .tile:active:not(.tile-readonly) {
+      transform: scale(0.97);
+    }
+
+    .tile-start   { background: var(--tile-start); }
+    .tile-open    { background: var(--tile-open); }
+    .tile-detrash { background: var(--tile-detrash); }
+    .tile-hanger  { background: var(--tile-hanger); }
+    .tile-tag     { background: var(--tile-tag); }
+    .tile-jet     { background: var(--tile-jet); }
+    .tile-total   { background: var(--tile-total); cursor: default; }
+    .tile-end     { background: var(--tile-end); }
+
+    .tile-label {
+      font-size: clamp(14px, 4.1vw, 19px);
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      line-height: 1.15;
+      text-transform: uppercase;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+
+    .tile-start .tile-label,
+    .tile-end .tile-label {
+      font-size: clamp(20px, 5.6vw, 28px);
+      letter-spacing: 0.04em;
+    }
+
+    .tile-time {
+      margin-top: 8px;
+      font-size: clamp(20px, 5.5vw, 28px);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
+      pointer-events: none;
+    }
+
+    .tile-sub {
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      opacity: 0.9;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+      pointer-events: none;
+    }
+
+    .tile.is-active {
+      border: 4px solid #ffffff;
+      box-shadow: 0 0 0 3px #111827, 0 8px 20px rgba(0, 0, 0, 0.38);
+      transform: scale(1.015);
+      z-index: 2;
+    }
+
+    .tile.is-active::before {
+      content: "";
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.35);
+      animation: pulse-dot 1s infinite;
+    }
+
+    .tile-visits {
+      position: absolute;
+      bottom: 8px;
+      right: 10px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(0, 0, 0, 0.28);
+      padding: 2px 6px;
+      border-radius: 999px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .tile-visits.visible {
+      opacity: 1;
+    }
+
+    .tile.dimmed {
+      filter: brightness(0.84) saturate(0.92);
+    }
+
+    .tile-start.is-running {
+      filter: brightness(0.88);
+    }
+
+    .tile-end.is-disabled {
+      opacity: 0.55;
+    }
+
+    /* SCREEN 2 & SCREEN 3 */
+    .scroll-panel {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .summary-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .summary-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #374151;
+    }
+
+    .summary-total-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .summary-total-val {
+      font-size: 24px;
+      font-weight: 900;
+      color: #38bdf8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .summary-rate {
+      font-size: 14px;
+      font-weight: 800;
+      color: #4ade80;
+      background: rgba(34, 197, 94, 0.14);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .step-pills {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .step-pill {
+      background: #111827;
+      border-radius: 10px;
+      padding: 6px 4px;
+      text-align: center;
+      border-top: 3px solid transparent;
+    }
+
+    .step-pill-name {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .step-pill-val {
+      margin-top: 2px;
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Scanner Launcher Strip */
+    .scan-card {
+      background: linear-gradient(135deg, #172554 0%, #1e293b 100%);
+      border: 1.5px solid #3b82f6;
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .scan-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .scan-card-title {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #93c5fd;
+    }
+
+    .scan-privacy-pill {
+      font-size: 10px;
+      font-weight: 800;
+      color: #86efac;
+      background: rgba(22, 163, 74, 0.22);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .scan-btn-row {
+      display: grid;
+      grid-template-columns: 1.8fr 1fr;
+      gap: 8px;
+    }
+
+    .scan-status {
+      display: none;
+      font-size: 12px;
+      font-weight: 700;
+      color: #e0f2fe;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid #38bdf8;
+      border-radius: 8px;
+      padding: 7px 10px;
+      line-height: 1.35;
+    }
+
+    .scan-status.show {
+      display: block;
+    }
+
+    .ocr-debug-wrap {
+      display: none;
+      margin-top: 2px;
+    }
+
+    .ocr-debug-wrap.show {
+      display: block;
+    }
+
+    .ocr-debug-wrap summary {
+      font-size: 11px;
+      color: #93c5fd;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .ocr-debug-pre {
+      margin: 6px 0 0;
+      padding: 8px;
+      background: #0b101b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      font-size: 10.5px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 140px;
+      overflow-y: auto;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* Form Controls */
+    .form-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section-divider {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #93c5fd;
+      border-bottom: 1px solid #374151;
+      padding-bottom: 5px;
+      margin-top: 2px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #d1d5db;
+    }
+
+    .scanned-pill {
+      display: none;
+      font-size: 10px;
+      font-weight: 800;
+      color: #052e16;
+      background: #4ade80;
+      padding: 1px 6px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .scanned-pill.show {
+      display: inline-block;
+    }
+
+    .field select,
+    .field input[type="text"],
+    .field input[type="number"],
+    .field input[type="email"],
+    .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid #4b5563;
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 16px;
+      font-weight: 600;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .field select,
+    .field input[type="text"],
+    .field input[type="number"],
+    .field input[type="email"] {
+      height: 46px;
+      padding: 0 12px;
+    }
+
+    .field textarea {
+      min-height: 62px;
+      resize: vertical;
+      line-height: 1.35;
+    }
+
+    .field select:focus,
+    .field input:focus,
+    .field textarea:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+    }
+
+    .field-scanned {
+      border-color: #22c55e !important;
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.25) !important;
+    }
+
+    .check-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .check-tile {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1.5px solid #4b5563;
+      background: #111827;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .check-tile input {
+      display: none;
+    }
+
+    .check-box {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 2px solid #6b7280;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 14px;
+      font-weight: 900;
+      color: transparent;
+      transition: all 0.12s ease;
+    }
+
+    .check-tile.checked {
+      border-color: #22c55e;
+      background: rgba(34, 197, 94, 0.14);
+    }
+
+    .check-tile.checked .check-box {
+      background: #22c55e;
+      border-color: #22c55e;
+      color: #052e16;
+    }
+
+    .check-text {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .btn {
+      appearance: none;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 14px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary   { background: #16a34a; color: #ffffff; }
+    .btn-blue      { background: #2563eb; color: #ffffff; }
+    .btn-cyan      { background: #0284c7; color: #ffffff; }
+    .btn-secondary { background: #374151; color: #f9fafb; }
+    .btn-danger    { background: #991b1b; color: #fee2e2; }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* CAMERA SCANNER MODAL */
+    .scanner-modal {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 1000;
+      display: none;
+      flex-direction: column;
+    }
+
+    .scanner-modal.open {
+      display: flex;
+    }
+
+    .scanner-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(11, 16, 27, 0.92);
+      border-bottom: 1px solid #1f2937;
+      z-index: 5;
+      gap: 8px;
+    }
+
+    .scanner-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #f9fafb;
+    }
+
+    .scanner-stage {
+      position: relative;
+      flex: 1;
+      background: #000000;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #camVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* Target Frame Guide (1.42 : 1 matching TJX blue carton label) */
+    .guide-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      padding: 14px;
+    }
+
+    .guide-box {
+      position: relative;
+      width: min(92vw, 480px);
+      aspect-ratio: 1.42 / 1;
+      max-height: 62vh;
+      border: 2.5px solid #38bdf8;
+      border-radius: 12px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.58);
+      overflow: hidden;
+    }
+
+    .guide-box.asn-locked {
+      border-color: #4ade80;
+    }
+
+    .zone-hint {
+      position: absolute;
+      border: 1px dashed rgba(255, 255, 255, 0.45);
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: rgba(255, 255, 255, 0.85);
+      background: rgba(0, 0, 0, 0.25);
+      padding: 2px 4px;
+    }
+
+    .zone-asn {
+      left: 1%; top: 2%; width: 47%; height: 32%;
+      border-color: rgba(74, 222, 128, 0.75);
+    }
+
+    .zone-mid {
+      left: 22%; top: 25%; width: 50%; height: 29%;
+      border-color: rgba(56, 189, 248, 0.75);
+    }
+
+    .zone-vendor {
+      left: 24%; top: 69%; width: 52%; height: 14.5%;
+      border-color: rgba(250, 204, 21, 0.8);
+    }
+
+    .zone-mc {
+      left: 1%; bottom: 2%; width: 94%; height: 18%;
+      border-color: rgba(244, 114, 182, 0.75);
+    }
+
+    .guide-caption {
+      margin-top: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #f8fafc;
+      background: rgba(15, 23, 42, 0.82);
+      padding: 6px 12px;
+      border-radius: 999px;
+      text-align: center;
+      max-width: 92vw;
+    }
+
+    .live-asn-pill {
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #052e16;
+      background: #4ade80;
+      padding: 5px 12px;
+      border-radius: 999px;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: all 0.18s ease;
+    }
+
+    .live-asn-pill.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .scanner-busy {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 16, 27, 0.84);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 8;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .scanner-busy.show {
+      display: flex;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 4px solid rgba(56, 189, 248, 0.25);
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .scanner-bottom {
+      padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+      background: #0b101b;
+      border-top: 1px solid #1f2937;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 5;
+    }
+
+    /* LOG & EXPORT VIEW */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .kpi-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+
+    .kpi-val {
+      font-size: 18px;
+      font-weight: 900;
+      color: #38bdf8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-lbl {
+      margin-top: 2px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .export-card {
+      background: var(--bg-panel);
+      border: 1px solid #2563eb;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .export-title {
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #93c5fd;
+    }
+
+    .email-target-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .email-target-row label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .email-target-row input {
+      flex: 1;
+      height: 38px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid #4b5563;
+      background: #111827;
+      color: #f9fafb;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .export-hint {
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .run-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .run-item {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .run-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .run-meta {
+      font-size: 13px;
+      font-weight: 800;
+      color: #f9fafb;
+    }
+
+    .run-time-badge {
+      font-size: 12px;
+      font-weight: 800;
+      color: #4ade80;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .run-sub {
+      font-size: 11.5px;
+      color: #d1d5db;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+    }
+
+    .run-notes {
+      font-size: 11.5px;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.12);
+      border-left: 3px solid #f59e0b;
+      padding: 4px 8px;
+      border-radius: 4px;
+      word-break: break-word;
+    }
+
+    .run-steps {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid #374151;
+      padding-top: 6px;
+    }
+
+    .btn-del-mini {
+      background: transparent;
+      border: 1px solid #7f1d1d;
+      color: #fca5a5;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-muted);
+      background: var(--bg-panel);
+      border: 1px dashed var(--border-subtle);
+      border-radius: 12px;
+      font-size: 13px;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #38bdf8;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 1200;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="errBanner" class="err-banner" role="alert"></div>
+
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span id="statusDot" class="status-dot"></span>
+        <span class="brand-title">DC TIME STUDY v2.3</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnResetTop" class="chip-btn danger-ghost" type="button" title="Reset active timer">Reset</button>
+        <button id="btnOpenLog" class="chip-btn accent" type="button">
+          Log &amp; Export <span id="logBadge" class="badge-count">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: 2x4 Industrial Timer Grid -->
+    <main id="viewTimer" class="view active" aria-label="Timer Grid">
+      <div class="timer-grid">
+        <button id="tileStart" class="tile tile-start" type="button">
+          <span class="tile-label">START</span>
+          <span id="startSub" class="tile-sub">Tap to start</span>
+        </button>
+
+        <button id="tileOpen" class="tile tile-open" type="button" data-step="open">
+          <span class="tile-label">BOX</span>
+          <span id="time-open" class="tile-time">0s</span>
+          <span id="visits-open" class="tile-visits">x0</span>
+        </button>
+
+        <button id="tileDetrash" class="tile tile-detrash" type="button" data-step="detrash">
+          <span class="tile-label">DETRASH</span>
+          <span id="time-detrash" class="tile-time">0s</span>
+          <span id="visits-detrash" class="tile-visits">x0</span>
+        </button>
+
+        <button id="tileHanger" class="tile tile-hanger" type="button" data-step="hanger">
+          <span class="tile-label">HANG ON THE<br>HANGER</span>
+          <span id="time-hanger" class="tile-time">0s</span>
+          <span id="visits-hanger" class="tile-visits">x0</span>
+        </button>
+
+        <button id="tileTag" class="tile tile-tag" type="button" data-step="tag">
+          <span class="tile-label">TICKET &amp; SECURITY<br>TAG</span>
+          <span id="time-tag" class="tile-time">0s</span>
+          <span id="visits-tag" class="tile-visits">x0</span>
+        </button>
+
+        <button id="tileJet" class="tile tile-jet" type="button" data-step="jet">
+          <span class="tile-label">HANG ONTO JET</span>
+          <span id="time-jet" class="tile-time">0s</span>
+          <span id="visits-jet" class="tile-visits">x0</span>
+        </button>
+
+        <div id="tileTotal" class="tile tile-total tile-readonly" aria-live="off">
+          <span class="tile-label">TOTAL</span>
+          <span id="time-total" class="tile-time">0s</span>
+        </div>
+
+        <button id="tileEnd" class="tile tile-end is-disabled" type="button">
+          <span class="tile-label">END</span>
+          <span class="tile-sub">Finish Box</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- VIEW 2: Post-Box Classification Form + Label Scanner -->
+    <section id="viewForm" class="view" aria-label="Box Classification">
+      <div class="scroll-panel">
+        <div class="panel-header">
+          <h1 class="panel-title">Box Classification</h1>
+          <button id="btnResume" class="chip-btn" type="button">&#9654; Resume Timer</button>
+        </div>
+
+        <!-- Timing Breakdown -->
+        <div class="summary-card">
+          <div class="summary-top">
+            <div>
+              <div class="summary-total-label">Total Box Time</div>
+              <div id="formTotalTime" class="summary-total-val">0s</div>
+            </div>
+            <div id="formSecPerUnit" class="summary-rate">-- s/unit</div>
+          </div>
+          <div class="step-pills">
+            <div class="step-pill" style="border-top-color: var(--tile-open);">
+              <div class="step-pill-name">Box</div>
+              <div id="form-open" class="step-pill-val">0s</div>
+            </div>
+            <div class="step-pill" style="border-top-color: var(--tile-detrash);">
+              <div class="step-pill-name">Detrash</div>
+              <div id="form-detrash" class="step-pill-val">0s</div>
+            </div>
+            <div class="step-pill" style="border-top-color: var(--tile-hanger);">
+              <div class="step-pill-name">Hanger</div>
+              <div id="form-hanger" class="step-pill-val">0s</div>
+            </div>
+            <div class="step-pill" style="border-top-color: var(--tile-tag);">
+              <div class="step-pill-name">Tag</div>
+              <div id="form-tag" class="step-pill-val">0s</div>
+            </div>
+            <div class="step-pill" style="border-top-color: var(--tile-jet);">
+              <div class="step-pill-name">Jet</div>
+              <div id="form-jet" class="step-pill-val">0s</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Carton Label Scanner Card -->
+        <div class="scan-card">
+          <div class="scan-card-head">
+            <span class="scan-card-title">Auto-Fill from Carton Label</span>
+            <span class="scan-privacy-pill">100% On-Device</span>
+          </div>
+          <div class="scan-btn-row">
+            <button id="btnOpenScanner" class="btn btn-blue" type="button">
+              &#128247; Scan Label
+            </button>
+            <button id="btnPickPhoto" class="btn btn-secondary" type="button">
+              &#128193; Photo
+            </button>
+          </div>
+          <input id="photoInput" type="file" accept="image/*" capture="environment" style="display:none;" />
+          <div id="scanStatus" class="scan-status"></div>
+          <details id="ocrDebugWrap" class="ocr-debug-wrap">
+            <summary>Inspect raw OCR read</summary>
+            <pre id="ocrDebugPre" class="ocr-debug-pre"></pre>
+          </details>
+        </div>
+
+        <!-- Classification Form -->
+        <form id="boxForm" class="form-card" novalidate>
+          <div class="section-divider">Label Details (Auto-Scanned or Manual)</div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <label for="asnInput">ASN (Top-Left Barcode)</label>
+              <span id="tagAsn" class="scanned-pill">Scanned</span>
+            </div>
+            <input id="asnInput" type="text" placeholder="e.g. 5556896180191A" autocomplete="off" autocapitalize="characters" />
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <div class="field-label-row">
+                <label for="merchType">Merch Type</label>
+                <span id="tagMerch" class="scanned-pill">Scanned</span>
+              </div>
+              <select id="merchType">
+                <option value="">Select (1-9)...</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+                <option value="8">8</option>
+                <option value="9">9</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <div class="field-label-row">
+                <label for="department">Department</label>
+                <span id="tagDept" class="scanned-pill">Scanned</span>
+              </div>
+              <input id="department" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="e.g. 50" autocomplete="off" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <label for="vendorCode">Vendor</label>
+              <span id="tagVendor" class="scanned-pill">Scanned</span>
+            </div>
+            <input id="vendorCode" type="text" placeholder="e.g. 4511803 WING JET/LAURA ASHLEY" autocomplete="off" autocapitalize="characters" />
+          </div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <label for="mcNotes">MC Notes</label>
+              <span id="tagMc" class="scanned-pill">Scanned</span>
+            </div>
+            <textarea id="mcNotes" rows="2" placeholder="Text beside &amp; below MC Notes..."></textarea>
+          </div>
+
+          <div class="section-divider">Study &amp; Packaging Details</div>
+
+          <div class="field">
+            <label for="productGroup">Product Group</label>
+            <select id="productGroup" required>
+              <option value="" disabled selected>Select product group...</option>
+              <option value="Knitwear">Knitwear</option>
+              <option value="Jackets">Jackets</option>
+              <option value="Coats">Coats</option>
+              <option value="Dresses">Dresses</option>
+              <option value="Shirts">Shirts</option>
+              <option value="Blouses">Blouses</option>
+              <option value="T-Shirts">T-Shirts</option>
+              <option value="Trousers">Trousers</option>
+              <option value="Skirts">Skirts</option>
+              <option value="Sport Tops">Sport Tops</option>
+              <option value="Sport Bottoms">Sport Bottoms</option>
+            </select>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="shiftSelect">Shift</label>
+              <select id="shiftSelect" required>
+                <option value="Early">Early</option>
+                <option value="Late">Late</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="totalUnits">Total Units in Box</label>
+              <input id="totalUnits" type="number" inputmode="numeric" min="1" step="1" placeholder="e.g. 24" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Packaging Attributes</label>
+            <div class="check-grid">
+              <label class="check-tile" id="lblMasterPoly">
+                <input type="checkbox" id="chkMasterPoly" />
+                <span class="check-box">&#10003;</span>
+                <span class="check-text">Master Polybag</span>
+              </label>
+
+              <label class="check-tile" id="lblIndivPoly">
+                <input type="checkbox" id="chkIndivPoly" />
+                <span class="check-box">&#10003;</span>
+                <span class="check-text">Individual Polybags</span>
+              </label>
+
+              <label class="check-tile" id="lblDivider">
+                <input type="checkbox" id="chkDivider" />
+                <span class="check-box">&#10003;</span>
+                <span class="check-text">Cardboard Divider</span>
+              </label>
+
+              <label class="check-tile" id="lblTissue">
+                <input type="checkbox" id="chkTissue" />
+                <span class="check-box">&#10003;</span>
+                <span class="check-text">Tissue</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top: 4px;">
+            <button id="btnDiscardBox" class="btn btn-danger" type="button">Discard</button>
+            <button id="btnSaveBox" class="btn btn-primary" type="submit">Save Box</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW 3: Saved Runs, 1-Tap Share & Email, CSV Export -->
+    <section id="viewLog" class="view" aria-label="Logged Runs and Export">
+      <div class="scroll-panel">
+        <div class="panel-header">
+          <h1 class="panel-title">Session Log &amp; Export</h1>
+          <button id="btnBackToTimer" class="chip-btn" type="button">&#8592; Back to Timer</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div id="kpiBoxes" class="kpi-val">0</div>
+            <div class="kpi-lbl">Boxes</div>
+          </div>
+          <div class="kpi-box">
+            <div id="kpiUnits" class="kpi-val">0</div>
+            <div class="kpi-lbl">Units</div>
+          </div>
+          <div class="kpi-box">
+            <div id="kpiAvgBox" class="kpi-val">0s</div>
+            <div class="kpi-lbl">Avg / Box</div>
+          </div>
+          <div class="kpi-box">
+            <div id="kpiAvgUnit" class="kpi-val">0,00</div>
+            <div class="kpi-lbl">Avg s/Unit</div>
+          </div>
+        </div>
+
+        <div class="export-card">
+          <div class="export-title">1-Tap Share &amp; Email (EU/DE CSV)</div>
+          <div class="email-target-row">
+            <label for="recipientEmail">To:</label>
+            <input id="recipientEmail" type="email" value="grz00112@tjx.com" autocomplete="email" />
+          </div>
+
+          <button id="btnShareAndEmail" class="btn btn-blue" type="button">
+            &#9993; 1-Tap Email to Work + Save CSV
+          </button>
+
+          <div class="btn-row">
+            <button id="btnNativeShare" class="btn btn-primary" type="button">
+              &#8679; Share .CSV File
+            </button>
+            <button id="btnDownloadCsv" class="btn btn-secondary" type="button">
+              &#8681; Save .CSV Only
+            </button>
+          </div>
+
+          <p class="export-hint">
+            <strong>1-Tap Email</strong> downloads a local backup to <em>Downloads</em> and opens your mail app pre-addressed to the email above with the shift summary &amp; semicolon-delimited CSV data ready to send. <strong>Share .CSV File</strong> opens Android's share sheet with the actual <code>.csv</code> file attached (and copies the work email to your clipboard).
+          </p>
+        </div>
+
+        <div class="panel-header">
+          <h2 class="panel-title" style="font-size: 15px;">Recorded Boxes</h2>
+          <button id="btnClearAll" class="chip-btn danger-ghost" type="button">Clear All</button>
+        </div>
+
+        <div id="runList" class="run-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- LIVE CAMERA SCANNER MODAL -->
+  <div id="scannerModal" class="scanner-modal" role="dialog" aria-modal="true" aria-label="Carton Label Scanner">
+    <div class="scanner-top">
+      <span class="scanner-title">Align Blue Label Inside Frame</span>
+      <button id="btnCloseScanner" class="chip-btn danger-ghost" type="button">&#10005; Close</button>
+    </div>
+
+    <div class="scanner-stage">
+      <video id="camVideo" autoplay playsinline muted></video>
+
+      <div class="guide-layer">
+        <div id="liveAsnPill" class="live-asn-pill">ASN Locked</div>
+        <div id="guideBox" class="guide-box">
+          <span class="zone-hint zone-asn">ASN Barcode</span>
+          <span class="zone-hint zone-mid">Merch Type / Dept</span>
+          <span class="zone-hint zone-vendor">Vendor</span>
+          <span class="zone-hint zone-mc">MC Notes</span>
+        </div>
+        <div class="guide-caption">Fill the blue rectangle tightly, hold steady, then tap Capture</div>
+      </div>
+
+      <div id="scannerBusy" class="scanner-busy">
+        <div class="spinner"></div>
+        <div id="scannerBusyText" style="font-size: 14px; font-weight: 800; color: #f8fafc;">Reading carton label...</div>
+        <div style="font-size: 11.5px; color: #94a3b8;">Processing 100% locally on your device</div>
+      </div>
+    </div>
+
+    <div class="scanner-bottom">
+      <button id="btnCaptureLabel" class="btn btn-primary" type="button">
+        &#128247; Capture &amp; Read Label
+      </button>
+      <div class="btn-row">
+        <button id="btnTorch" class="btn btn-secondary" type="button" style="display:none;">
+          &#9889; Flash: Off
+        </button>
+        <button id="btnModalPhotoFallback" class="btn btn-secondary" type="button">
+          &#128193; Use Photo Instead
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_RUNS_KEY = 'dc_timestudy_runs_v1';
+      var STORAGE_ACTIVE_KEY = 'dc_timestudy_active_v1';
+      var STORAGE_PREFS_KEY = 'dc_timestudy_prefs_v1';
+      var DEFAULT_EMAIL = 'grz00112@tjx.com';
+      var STEPS = ['open', 'detrash', 'hanger', 'tag', 'jet'];
+      var TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      window.addEventListener('error', function (e) {
+        var b = $('errBanner');
+        if (b) {
+          b.textContent = 'App error: ' + (e.message || 'Unknown error');
+          b.classList.add('show');
+        }
+      });
+
+      function safeGet(key) {
+        try { return window.localStorage.getItem(key); } catch (_) { return null; }
+      }
+
+      function safeSet(key, val) {
+        try { window.localStorage.setItem(key, val); return true; } catch (_) { return false; }
+      }
+
+      function freshActiveState() {
+        return {
+          status: 'idle',
+          activeStep: null,
+          stepStartedAt: null,
+          runStartedAt: null,
+          runEndedAt: null,
+          accumulatedMs: { open: 0, detrash: 0, hanger: 0, tag: 0, jet: 0 },
+          visits: { open: 0, detrash: 0, hanger: 0, tag: 0, jet: 0 }
+        };
+      }
+
+      var runs = [];
+      var state = freshActiveState();
+      var prefs = { shift: 'Early', email: DEFAULT_EMAIL };
+      var tickInterval = null;
+      var toastTimer = null;
+
+      // Scanner runtime handles
+      var camStream = null;
+      var camTrack = null;
+      var torchOn = false;
+      var liveBarcodeTimer = null;
+      var liveLockedAsn = '';
+      var barcodeDetector = null;
+      var tesseractScriptPromise = null;
+      var tesseractWorkerPromise = null;
+
+      function init() {
+        var viewTimer = $('viewTimer');
+        var viewForm = $('viewForm');
+        var viewLog = $('viewLog');
+        var statusDot = $('statusDot');
+        var logBadge = $('logBadge');
+        var tileStart = $('tileStart');
+        var startSub = $('startSub');
+        var tileEnd = $('tileEnd');
+        var toastEl = $('toast');
+
+        var stepTiles = {
+          open: $('tileOpen'),
+          detrash: $('tileDetrash'),
+          hanger: $('tileHanger'),
+          tag: $('tileTag'),
+          jet: $('tileJet')
+        };
+
+        // Initialize native BarcodeDetector if browser supports it (Android Chrome)
+        if ('BarcodeDetector' in window) {
+          try {
+            barcodeDetector = new window.BarcodeDetector({
+              formats: ['code_128', 'code_39', 'code_93', 'itf', 'ean_13', 'upc_a', 'qr_code', 'data_matrix']
+            });
+          } catch (_) {
+            try { barcodeDetector = new window.BarcodeDetector(); } catch (_2) { barcodeDetector = null; }
+          }
+        }
+
+        function buzz(ms) {
+          if (navigator.vibrate) {
+            try { navigator.vibrate(ms || 20); } catch (_) {}
+          }
+        }
+
+        function showToast(msg, duration) {
+          toastEl.textContent = msg;
+          toastEl.classList.add('show');
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () {
+            toastEl.classList.remove('show');
+          }, duration || 2800);
+        }
+
+        function loadStorage() {
+          try {
+            var savedRuns = JSON.parse(safeGet(STORAGE_RUNS_KEY));
+            if (Array.isArray(savedRuns)) runs = savedRuns;
+          } catch (_) { runs = []; }
+
+          try {
+            var savedPrefs = JSON.parse(safeGet(STORAGE_PREFS_KEY));
+            if (savedPrefs && typeof savedPrefs === 'object') {
+              prefs = {
+                shift: savedPrefs.shift === 'Late' ? 'Late' : 'Early',
+                email: savedPrefs.email || DEFAULT_EMAIL
+              };
+            }
+          } catch (_) {}
+
+          try {
+            var savedState = JSON.parse(safeGet(STORAGE_ACTIVE_KEY));
+            if (
+              savedState &&
+              (savedState.status === 'idle' || savedState.status === 'running' || savedState.status === 'review') &&
+              savedState.accumulatedMs &&
+              savedState.visits
+            ) {
+              state = savedState;
+            }
+          } catch (_) { state = freshActiveState(); }
+        }
+
+        function saveRuns() {
+          safeSet(STORAGE_RUNS_KEY, JSON.stringify(runs));
+          logBadge.textContent = String(runs.length);
+        }
+
+        function saveActive() {
+          safeSet(STORAGE_ACTIVE_KEY, JSON.stringify(state));
+        }
+
+        function savePrefs() {
+          safeSet(STORAGE_PREFS_KEY, JSON.stringify(prefs));
+        }
+
+        function pad2(n) {
+          return String(n).padStart(2, '0');
+        }
+
+        function formatDateDE(ts) {
+          var d = new Date(ts);
+          return pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + '.' + d.getFullYear();
+        }
+
+        function formatDateISO(ts) {
+          var d = new Date(ts);
+          return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+        }
+
+        function formatTimeDE(ts) {
+          var d = new Date(ts);
+          return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+        }
+
+        function formatCommaDecimal(num, decimals) {
+          var dec = typeof decimals === 'number' ? decimals : 2;
+          if (!Number.isFinite(num)) return '0,00';
+          return num.toFixed(dec).replace('.', ',');
+        }
+
+        function escapeHtml(str) {
+          return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        }
+
+        function csvSafe(val) {
+          var s = String(val === undefined || val === null ? '' : val);
+          // Flatten multi-line text so each box remains strictly 1 row in Excel / Minitab
+          s = s.replace(/\r?\n+/g, ' | ').trim();
+          if (s.indexOf(';') !== -1 || s.indexOf('"') !== -1) {
+            return '"' + s.replace(/"/g, '""') + '"';
+          }
+          return s;
+        }
+
+        function getDeptValue(r) {
+          if (r && r.department !== undefined && r.department !== null && r.department !== '') {
+            return String(r.department);
+          }
+          if (r && r.complexityClass !== undefined && r.complexityClass !== null && r.complexityClass !== '') {
+            return String(r.complexityClass);
+          }
+          return '';
+        }
+
+        function getSnapshotSeconds(now) {
+          var ts = now || Date.now();
+          var sec = {};
+          var total = 0;
+          for (var i = 0; i < STEPS.length; i++) {
+            var step = STEPS[i];
+            var ms = state.accumulatedMs[step] || 0;
+            if (state.status === 'running' && state.activeStep === step && state.stepStartedAt) {
+              ms += Math.max(0, ts - state.stepStartedAt);
+            }
+            var whole = Math.round(ms / 1000);
+            sec[step] = whole;
+            total += whole;
+          }
+          sec.total = total;
+          return sec;
+        }
+
+        function showView(name) {
+          viewTimer.classList.toggle('active', name === 'timer');
+          viewForm.classList.toggle('active', name === 'form');
+          viewLog.classList.toggle('active', name === 'log');
+        }
+
+        // ==================== TIMER LOGIC ====================
+
+        function renderTimer() {
+          var sec = getSnapshotSeconds();
+          var isRunning = state.status === 'running';
+
+          statusDot.classList.toggle('running', isRunning);
+          tileStart.classList.toggle('is-running', isRunning);
+          startSub.textContent = isRunning ? 'Running...' : 'Tap to start';
+          tileEnd.classList.toggle('is-disabled', state.status === 'idle');
+
+          for (var i = 0; i < STEPS.length; i++) {
+            var step = STEPS[i];
+            $('time-' + step).textContent = sec[step] + 's';
+            var vEl = $('visits-' + step);
+            var count = state.visits[step] || 0;
+            vEl.textContent = '\u00d7' + count;
+            vEl.classList.toggle('visible', count > 1);
+
+            var tile = stepTiles[step];
+            var active = isRunning && state.activeStep === step;
+            tile.classList.toggle('is-active', active);
+            tile.classList.toggle('dimmed', isRunning && !active);
+          }
+
+          $('time-total').textContent = sec.total + 's';
+        }
+
+        function startTicker() {
+          stopTicker();
+          tickInterval = setInterval(renderTimer, 200);
+        }
+
+        function stopTicker() {
+          if (tickInterval) {
+            clearInterval(tickInterval);
+            tickInterval = null;
+          }
+        }
+
+        function flushActiveStep(now) {
+          var ts = now || Date.now();
+          if (state.status === 'running' && state.activeStep && state.stepStartedAt) {
+            var delta = Math.max(0, ts - state.stepStartedAt);
+            state.accumulatedMs[state.activeStep] += delta;
+            state.stepStartedAt = ts;
+          }
+        }
+
+        function handleStart() {
+          if (state.status === 'running') {
+            showToast('Timer is already running');
+            return;
+          }
+          var now = Date.now();
+          state = freshActiveState();
+          state.status = 'running';
+          state.runStartedAt = now;
+          state.activeStep = 'open';
+          state.stepStartedAt = now;
+          state.visits.open = 1;
+          saveActive();
+          buzz(30);
+          renderTimer();
+          startTicker();
+        }
+
+        function handleStepTap(step) {
+          if (state.status !== 'running') {
+            showToast('Tap START to begin timing a box');
+            buzz(12);
+            return;
+          }
+          if (state.activeStep === step) return;
+          var now = Date.now();
+          flushActiveStep(now);
+          state.activeStep = step;
+          state.stepStartedAt = now;
+          state.visits[step] = (state.visits[step] || 0) + 1;
+          saveActive();
+          buzz(20);
+          renderTimer();
+        }
+
+        function handleEnd() {
+          if (state.status !== 'running') {
+            showToast('No active box timer');
+            return;
+          }
+          var now = Date.now();
+          flushActiveStep(now);
+          state.status = 'review';
+          state.runEndedAt = now;
+          state.stepStartedAt = null;
+          saveActive();
+          stopTicker();
+          buzz(40);
+          openClassificationForm();
+        }
+
+        function handleResume() {
+          if (state.status !== 'review') return;
+          var now = Date.now();
+          state.status = 'running';
+          state.runEndedAt = null;
+          if (!state.activeStep) state.activeStep = 'open';
+          state.stepStartedAt = now;
+          saveActive();
+          buzz(25);
+          showView('timer');
+          renderTimer();
+          startTicker();
+          showToast('Timer resumed');
+        }
+
+        function handleResetActive() {
+          if (state.status === 'idle') {
+            showToast('Timer is already at 0s');
+            return;
+          }
+          if (!confirm('Reset current box timer and discard unsaved times?')) return;
+          stopTicker();
+          state = freshActiveState();
+          saveActive();
+          showView('timer');
+          renderTimer();
+          showToast('Timer reset');
+        }
+
+        // ==================== FORM LOGIC ====================
+
+        function clearScannedHighlights() {
+          ['asnInput', 'merchType', 'department', 'vendorCode', 'mcNotes'].forEach(function (id) {
+            $(id).classList.remove('field-scanned');
+          });
+          ['tagAsn', 'tagMerch', 'tagDept', 'tagVendor', 'tagMc'].forEach(function (id) {
+            $(id).classList.remove('show');
+          });
+          $('scanStatus').classList.remove('show');
+          $('scanStatus').textContent = '';
+          $('ocrDebugWrap').classList.remove('show');
+          $('ocrDebugPre').textContent = '';
+        }
+
+        function markScanned(inputId, tagId) {
+          $(inputId).classList.add('field-scanned');
+          $(tagId).classList.add('show');
+        }
+
+        function setCheckbox(inputId, labelId, checked) {
+          $(inputId).checked = checked;
+          $(labelId).classList.toggle('checked', checked);
+        }
+
+        function updateLiveSecPerUnit() {
+          var sec = getSnapshotSeconds();
+          var units = parseInt($('totalUnits').value, 10);
+          if (Number.isInteger(units) && units > 0) {
+            var rate = sec.total / units;
+            $('formSecPerUnit').textContent = formatCommaDecimal(rate, 2) + ' s/unit';
+          } else {
+            $('formSecPerUnit').textContent = '-- s/unit';
+          }
+        }
+
+        function openClassificationForm() {
+          var sec = getSnapshotSeconds();
+          $('formTotalTime').textContent = sec.total + 's';
+          for (var i = 0; i < STEPS.length; i++) {
+            var step = STEPS[i];
+            $('form-' + step).textContent = sec[step] + 's';
+          }
+
+          clearScannedHighlights();
+          $('asnInput').value = '';
+          $('merchType').value = '';
+          $('department').value = '';
+          $('vendorCode').value = '';
+          $('mcNotes').value = '';
+          $('productGroup').value = '';
+          $('shiftSelect').value = prefs.shift;
+          $('totalUnits').value = '';
+          setCheckbox('chkMasterPoly', 'lblMasterPoly', false);
+          setCheckbox('chkIndivPoly', 'lblIndivPoly', false);
+          setCheckbox('chkDivider', 'lblDivider', false);
+          setCheckbox('chkTissue', 'lblTissue', false);
+          updateLiveSecPerUnit();
+
+          showView('form');
+        }
+
+        function handleSaveBox(e) {
+          e.preventDefault();
+          var asn = ($('asnInput').value || '').trim().toUpperCase();
+          var merchType = $('merchType').value || '';
+          var department = ($('department').value || '').trim();
+          var vendorCode = ($('vendorCode').value || '').trim();
+          var mcNotes = ($('mcNotes').value || '').trim();
+          var productGroup = $('productGroup').value;
+          var shift = $('shiftSelect').value;
+          var totalUnits = parseInt($('totalUnits').value, 10);
+
+          if (!department || !/^\d+$/.test(department)) {
+            showToast('Please enter a valid Department number');
+            $('department').focus();
+            return;
+          }
+          if (!productGroup) {
+            showToast('Please select a Product Group');
+            $('productGroup').focus();
+            return;
+          }
+          if (!Number.isInteger(totalUnits) || totalUnits < 1) {
+            showToast('Please enter valid Total Units (min. 1)');
+            $('totalUnits').focus();
+            return;
+          }
+
+          var sec = getSnapshotSeconds();
+          var secPerUnit = sec.total / totalUnits;
+          var nextId = runs.length > 0 ? Math.max.apply(null, runs.map(function (r) { return r.id; })) + 1 : 1;
+
+          var record = {
+            id: nextId,
+            startedAt: state.runStartedAt || Date.now(),
+            endedAt: state.runEndedAt || Date.now(),
+            shift: shift,
+            asn: asn,
+            merchType: merchType,
+            department: department,
+            vendorCode: vendorCode,
+            mcNotes: mcNotes,
+            productGroup: productGroup,
+            totalUnits: totalUnits,
+            open_s: sec.open,
+            detrash_s: sec.detrash,
+            hanger_s: sec.hanger,
+            tag_s: sec.tag,
+            jet_s: sec.jet,
+            total_s: sec.total,
+            secPerUnit: Number(secPerUnit.toFixed(4)),
+            masterPolybag: $('chkMasterPoly').checked,
+            individualPolybags: $('chkIndivPoly').checked,
+            cardboardDivider: $('chkDivider').checked,
+            tissue: $('chkTissue').checked
+          };
+
+          runs.push(record);
+          saveRuns();
+
+          prefs.shift = shift;
+          savePrefs();
+
+          state = freshActiveState();
+          saveActive();
+
+          buzz(35);
+          showView('timer');
+          renderTimer();
+          showToast('Box #' + record.id + ' saved (' + record.total_s + 's | ' + formatCommaDecimal(secPerUnit, 2) + ' s/unit)');
+        }
+
+        function handleDiscardBox() {
+          if (!confirm('Discard this box measurement?')) return;
+          state = freshActiveState();
+          saveActive();
+          showView('timer');
+          renderTimer();
+          showToast('Measurement discarded');
+        }
+
+        // ==================== HYBRID ON-DEVICE LABEL SCANNER ====================
+
+        function setBusy(visible, text) {
+          var busy = $('scannerBusy');
+          if (text) $('scannerBusyText').textContent = text;
+          busy.classList.toggle('show', !!visible);
+        }
+
+        function setFormScanStatus(msg) {
+          var el = $('scanStatus');
+          if (!msg) {
+            el.classList.remove('show');
+            el.textContent = '';
+          } else {
+            el.textContent = msg;
+            el.classList.add('show');
+          }
+        }
+
+        function loadTesseractScript() {
+          if (window.Tesseract) return Promise.resolve(window.Tesseract);
+          if (tesseractScriptPromise) return tesseractScriptPromise;
+          tesseractScriptPromise = new Promise(function (resolve, reject) {
+            var s = document.createElement('script');
+            s.src = TESSERACT_CDN;
+            s.async = true;
+            s.onload = function () {
+              if (window.Tesseract) resolve(window.Tesseract);
+              else reject(new Error('OCR library failed to initialize'));
+            };
+            s.onerror = function () {
+              tesseractScriptPromise = null;
+              reject(new Error('Could not load OCR engine (check internet connection on first use)'));
+            };
+            document.head.appendChild(s);
+          });
+          return tesseractScriptPromise;
+        }
+
+        function getOcrWorker(onProgress) {
+          if (tesseractWorkerPromise) return tesseractWorkerPromise;
+          tesseractWorkerPromise = loadTesseractScript().then(function (Tesseract) {
+            if (onProgress) onProgress('Loading on-device OCR engine (first run caches ~4 MB)...');
+            return Tesseract.createWorker('eng', 1, {
+              logger: function (m) {
+                if (!onProgress || !m || !m.status) return;
+                if (m.status === 'loading language traineddata' && typeof m.progress === 'number') {
+                  onProgress('Caching OCR language pack: ' + Math.round(m.progress * 100) + '%');
+                }
+              }
+            });
+          }).catch(function (err) {
+            tesseractWorkerPromise = null;
+            throw err;
+          });
+          return tesseractWorkerPromise;
+        }
+
+        // Crop a normalized sub-region and enhance contrast using crisp HSV Value channel max(R,G,B)
+        // Proven high-contrast pipeline for black thermal ink on blue/colored carton labels
+        function buildEnhancedCrop(srcCanvas, x0Pct, y0Pct, x1Pct, y1Pct, scaleX, scaleY) {
+          var sw = srcCanvas.width;
+          var sh = srcCanvas.height;
+          var sx = Math.max(0, Math.floor(sw * x0Pct));
+          var sy = Math.max(0, Math.floor(sh * y0Pct));
+          var cw = Math.max(10, Math.floor(sw * (x1Pct - x0Pct)));
+          var ch = Math.max(10, Math.floor(sh * (y1Pct - y0Pct)));
+
+          var mx = scaleX || 1;
+          var my = scaleY || mx;
+          var out = document.createElement('canvas');
+          out.width = Math.round(cw * mx);
+          out.height = Math.round(ch * my);
+          var ctx = out.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(srcCanvas, sx, sy, cw, ch, 0, 0, out.width, out.height);
+
+          var imgData = ctx.getImageData(0, 0, out.width, out.height);
+          var d = imgData.data;
+          var hist = new Uint32Array(256);
+          var pxCount = out.width * out.height;
+
+          // Compute HSV Value = max(R,G,B) — 60%+ higher contrast on blue labels than standard grayscale
+          for (var i = 0; i < d.length; i += 4) {
+            var v = d[i] > d[i + 1] ? (d[i] > d[i + 2] ? d[i] : d[i + 2]) : (d[i + 1] > d[i + 2] ? d[i + 1] : d[i + 2]);
+            hist[v]++;
+          }
+
+          // Percentile stretch (p3 to p92)
+          var loTarget = Math.floor(pxCount * 0.03);
+          var hiTarget = Math.floor(pxCount * 0.92);
+          var acc = 0;
+          var lo = 0;
+          var hi = 255;
+          for (var h = 0; h < 256; h++) {
+            acc += hist[h];
+            if (acc >= loTarget) { lo = h; break; }
+          }
+          acc = 0;
+          for (var h2 = 0; h2 < 256; h2++) {
+            acc += hist[h2];
+            if (acc >= hiTarget) { hi = h2; break; }
+          }
+          var span = Math.max(25, hi - lo);
+
+          for (var j = 0; j < d.length; j += 4) {
+            var v2 = d[j] > d[j + 1] ? (d[j] > d[j + 2] ? d[j] : d[j + 2]) : (d[j + 1] > d[j + 2] ? d[j + 1] : d[j + 2]);
+            var norm = ((v2 - lo) * 255) / span;
+            if (norm < 0) norm = 0;
+            if (norm > 255) norm = 255;
+            if (norm < 115) norm = Math.max(0, norm * 0.65);
+            else if (norm > 175) norm = Math.min(255, 175 + (norm - 175) * 1.45);
+            d[j] = d[j + 1] = d[j + 2] = norm;
+            d[j + 3] = 255;
+          }
+
+          ctx.putImageData(imgData, 0, 0);
+          return out;
+        }
+
+        // Auto-detect blue/bright label bounding box when user picks a full photo with brown cardboard border
+        function autoTrimLabelCanvas(srcCanvas) {
+          var sw = srcCanvas.width;
+          var sh = srcCanvas.height;
+          var probeW = 320;
+          var probeH = Math.max(120, Math.round((sh / sw) * probeW));
+          var pCan = document.createElement('canvas');
+          pCan.width = probeW;
+          pCan.height = probeH;
+          var pCtx = pCan.getContext('2d');
+          pCtx.drawImage(srcCanvas, 0, 0, probeW, probeH);
+          var pd = pCtx.getImageData(0, 0, probeW, probeH).data;
+
+          var minX = probeW, maxX = 0, minY = probeH, maxY = 0;
+          var blueHits = 0;
+          for (var y = 0; y < probeH; y++) {
+            for (var x = 0; x < probeW; x++) {
+              var idx = (y * probeW + x) * 4;
+              var r = pd[idx], g = pd[idx + 1], b = pd[idx + 2];
+              // Detect light blue TJX thermal label (blue significantly brighter than red)
+              if (b > 135 && (b - r) > 25) {
+                blueHits++;
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+
+          // Only auto-crop if we clearly detected a rectangular blue label covering >= 20% of image
+          if (blueHits > probeW * probeH * 0.18 && maxX > minX + 40 && maxY > minY + 30) {
+            var rx0 = Math.max(0, (minX / probeW) - 0.005);
+            var ry0 = Math.max(0, (minY / probeH) - 0.005);
+            var rx1 = Math.min(1, (maxX / probeW) + 0.005);
+            var ry1 = Math.min(1, (maxY / probeH) + 0.005);
+            var cw = Math.round((rx1 - rx0) * sw);
+            var ch = Math.round((ry1 - ry0) * sh);
+            var aspect = cw / Math.max(1, ch);
+            if (aspect >= 1.05 && aspect <= 1.95) {
+              var trimmed = document.createElement('canvas');
+              trimmed.width = 1420;
+              trimmed.height = Math.round(1420 / aspect);
+              trimmed.getContext('2d').drawImage(
+                srcCanvas,
+                Math.round(rx0 * sw), Math.round(ry0 * sh), cw, ch,
+                0, 0, trimmed.width, trimmed.height
+              );
+              return trimmed;
+            }
+          }
+
+          // Otherwise normalize size as-is
+          var targetW = Math.min(1420, sw);
+          var targetH = Math.round((sh / sw) * targetW);
+          var normCan = document.createElement('canvas');
+          normCan.width = targetW;
+          normCan.height = targetH;
+          normCan.getContext('2d').drawImage(srcCanvas, 0, 0, targetW, targetH);
+          return normCan;
+        }
+
+        // Detect top-left ASN barcode (ignores Item barcode below and vertical LPN barcode on right)
+        function detectTopLeftAsnBarcode(labelCanvas) {
+          if (!barcodeDetector) return Promise.resolve('');
+          var crop = document.createElement('canvas');
+          var cw = Math.round(labelCanvas.width * 0.55);
+          var ch = Math.round(labelCanvas.height * 0.40);
+          crop.width = cw;
+          crop.height = ch;
+          crop.getContext('2d').drawImage(labelCanvas, 0, 0, cw, ch, 0, 0, cw, ch);
+
+          function pickAsn(codes, maxTopY) {
+            if (!codes || !codes.length) return '';
+            for (var i = 0; i < codes.length; i++) {
+              var c = codes[i];
+              var val = (c.rawValue || '').replace(/\s+/g, '').toUpperCase();
+              var box = c.boundingBox;
+              var isHorizontal = !box || (box.width >= box.height);
+              var inUpperHalf = !maxTopY || !box || (box.y <= maxTopY);
+              if (isHorizontal && inUpperHalf && val.length >= 8 && val.length <= 24) {
+                return val;
+              }
+            }
+            return '';
+          }
+
+          return barcodeDetector.detect(crop).then(function (codes) {
+            var hit = pickAsn(codes, 0);
+            if (hit) return hit;
+            // Fallback on full label restricted to upper 45% (handles slightly off-center framing)
+            return barcodeDetector.detect(labelCanvas).then(function (allCodes) {
+              return pickAsn(allCodes, labelCanvas.height * 0.45);
+            });
+          }).catch(function () {
+            return '';
+          });
+        }
+
+        // Parse ASN fallback from top-left OCR text
+        function parseAsnText(raw) {
+          var clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9\s]/g, ' ');
+          var tokens = clean.split(/\s+/);
+          for (var i = 0; i < tokens.length; i++) {
+            var t = tokens[i];
+            if (t.length >= 10 && t.length <= 20 && /\d{6,}/.test(t)) {
+              return t;
+            }
+          }
+          // Try joining adjacent split tokens on first line
+          var firstLine = String(raw || '').split(/\r?\n/)[0] || '';
+          var compact = firstLine.toUpperCase().replace(/[^A-Z0-9]/g, '');
+          if (compact.length >= 10 && compact.length <= 20 && /\d{6,}/.test(compact)) {
+            return compact;
+          }
+          return '';
+        }
+
+        // Parse Merch Type (1-9) and Department from middle OCR text
+        function parseMerchAndDept(raw) {
+          var text = String(raw || '');
+          var merch = '';
+          var dept = '';
+          var lines = text.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+
+          // 1) Merch Type: direct same-line match first
+          var mSame = text.match(/M[e3]rch\s*Typ[e3]\s*[:\-]?\s*([1-9])(?:\s|$)/i);
+          if (mSame) {
+            merch = mSame[1];
+          }
+
+          // Line-by-line scan below "Merch Type" (skipping dates like 12/26 and prices like 24.99)
+          if (!merch) {
+            for (var i = 0; i < lines.length; i++) {
+              if (/M[e3]rch|Typ[e3]/i.test(lines[i])) {
+                var sameLine = lines[i].match(/Typ[e3]\s*[:\-]?\s*([1-9])(?:\s|$)/i);
+                if (sameLine) { merch = sameLine[1]; break; }
+                for (var off = 1; off <= 2; off++) {
+                  if (i + off < lines.length) {
+                    var nxt = lines[i + off];
+                    if (/D[e3]pt/i.test(nxt)) break;
+                    var cleaned = nxt.replace(/\d+\s*\/\s*\d+/g, ' ').replace(/\d+[.,]\d+/g, ' ');
+                    var nextMatch = cleaned.match(/(?:^|\s)([1-9])(?:\s|$)/);
+                    if (nextMatch) { merch = nextMatch[1]; break; }
+                  }
+                }
+                if (merch) break;
+              }
+            }
+          }
+
+          // Fallback: if TJXE/Chain line appears with standalone 1-9 digit
+          if (!merch) {
+            for (var j = 0; j < lines.length; j++) {
+              if (/TJX|Chain/i.test(lines[j])) {
+                var c2 = lines[j].replace(/\d+\s*\/\s*\d+/g, ' ').replace(/\d+[.,]\d+/g, ' ');
+                var mc = c2.match(/(?:^|\s)([1-9])(?:\s|$)/);
+                if (mc) { merch = mc[1]; break; }
+              }
+            }
+          }
+
+          // 2) Dept regex (tolerates minor thermal distortion like "Depl 50" or "Dpt 50")
+          var d1 = text.match(/D[e3]pt\.?\s*[:#\-]?\s*(\d{1,4})/i);
+          if (d1) {
+            dept = d1[1];
+          } else {
+            var d2 = text.match(/D[eo]?p[tl1]\.?\s*[:#\-]?\s*(\d{1,4})/i);
+            if (d2) dept = d2[1];
+          }
+
+          return { merchType: merch, department: dept };
+        }
+
+        // Clean full Vendor string (numerical code + vendor name text, e.g. "4511803 WING JET/LAURA ASHLEY")
+        function cleanVendorRest(rawRest) {
+          var s = String(rawRest || '')
+            .replace(/[|\[\]{}]+$/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (!s) return '';
+
+          var parts = s.split(' ');
+          // Fix common OCR digit confusion (O->0, I/l->1, S->5, B->8) ONLY on the leading code token
+          var first = parts[0];
+          if (first.length >= 4 && first.length <= 10 && /^[0-9OIlSB]+$/i.test(first)) {
+            var digitCount = (first.match(/\d/g) || []).length;
+            if (digitCount >= first.length - 2) {
+              var fixed = first.toUpperCase()
+                .replace(/O/g, '0')
+                .replace(/[IL]/g, '1')
+                .replace(/S/g, '5')
+                .replace(/B/g, '8');
+              if (/^\d+$/.test(fixed)) parts[0] = fixed;
+            }
+          }
+          // Rejoin leading numeric code if OCR inserted an accidental space (e.g. "451 1803 WING JET")
+          if (
+            parts.length >= 3 &&
+            /^\d{2,5}$/.test(parts[0]) &&
+            /^\d{2,5}$/.test(parts[1]) &&
+            /[A-Za-z]/.test(parts[2])
+          ) {
+            var joined = parts[0] + parts[1];
+            if (joined.length >= 5 && joined.length <= 10) {
+              parts = [joined].concat(parts.slice(2));
+            }
+          }
+          return parts.join(' ').trim();
+        }
+
+        // Parse full Vendor value (numeric code + vendor name text) from Vendor row
+        // When strictKeyword is true (full-label rescue), requires the "Vendor" keyword so PO/Item lines are ignored
+        function parseVendorCode(raw, strictKeyword) {
+          var lines = String(raw || '').split(/\r?\n/).map(function (l) {
+            return l.replace(/\s+/g, ' ').trim();
+          });
+
+          // 1) Primary: match line containing "Vendor" and capture full code + text to end of line
+          for (var i = 0; i < lines.length; i++) {
+            var line = lines[i];
+            if (!line) continue;
+            var m1 = line.match(/V[e3c]nd[o0ac]?r\.?\s*[:#\-]?\s*(.+)$/i);
+            if (m1) {
+              var cleaned = cleanVendorRest(m1[1]);
+              if (cleaned && /[0-9A-Za-z]{3,}/.test(cleaned)) return cleaned;
+            }
+          }
+
+          if (strictKeyword) return '';
+
+          // 2) Dedicated Vendor zone fallback if "Vendor" label was clipped/garbled: code + vendor name
+          for (var j = 0; j < lines.length; j++) {
+            var l2 = lines[j];
+            if (!l2 || /^(?:Qty|Crt|Item|MC|Tkt|Dept|Check|Sort|Nested)\b/i.test(l2)) continue;
+            var m2 = l2.match(/\b([0-9OIlSB]{4,10}(?:\s+\d{2,5})?\s+[A-Za-z][A-Za-z0-9\/\-&.,'\s]{1,})$/);
+            if (m2) {
+              var c2 = cleanVendorRest(m2[1]);
+              if (c2) return c2;
+            }
+          }
+
+          // 3) Fallback to code-only if vendor name text wasn't legible
+          for (var k = 0; k < lines.length; k++) {
+            var l3 = lines[k];
+            if (!l3 || /^(?:Qty|Crt|Item|MC|Tkt|Dept)\b/i.test(l3)) continue;
+            var m3 = l3.match(/\b(\d{5,9})\b/);
+            if (m3) return m3[1];
+          }
+          return '';
+        }
+
+        // Parse MC Notes (text on same line after "MC Notes" + any wrapped lines below it)
+        function parseMcNotes(raw) {
+          var lines = String(raw || '').split(/\r?\n/).map(function (l) {
+            return l.replace(/\s+/g, ' ').trim();
+          });
+
+          var anchorIdx = -1;
+          var firstRest = '';
+
+          for (var i = 0; i < lines.length; i++) {
+            var line = lines[i];
+            if (!line) continue;
+            // Match "MC Notes" tolerating small-font OCR variations (MC Hotes, MC Motes, MG Notes, MC Note)
+            var m = line.match(/M[CG0O]\s*[NHM]?[o0]t[e3]s?\.?\s*[:\-]?\s*(.*)$/i);
+            if (m) {
+              anchorIdx = i;
+              firstRest = (m[1] || '').trim();
+              break;
+            }
+          }
+
+          // Fallback: if "Item Desc" appeared, anything on lines after Item Desc is MC Notes
+          if (anchorIdx === -1) {
+            for (var j = 0; j < lines.length; j++) {
+              if (/Item\s*Desc/i.test(lines[j])) {
+                if (j + 1 < lines.length) {
+                  anchorIdx = j + 1;
+                  firstRest = lines[j + 1].replace(/^.*?N[o0]t[e3]s?\.?\s*[:\-]?\s*/i, '').trim();
+                }
+                break;
+              }
+            }
+          }
+
+          if (anchorIdx === -1) return '';
+
+          var collected = [];
+          if (firstRest) collected.push(firstRest);
+
+          for (var k = anchorIdx + 1; k < lines.length; k++) {
+            var sub = lines[k];
+            if (!sub) continue;
+            // Skip pure noise punctuation artifacts from cardboard edge at bottom
+            if (/^[^A-Za-z0-9]+$/.test(sub)) continue;
+            if (sub.length === 1 && !/[A-Za-z0-9]/.test(sub)) continue;
+            collected.push(sub);
+          }
+
+          return collected.join('\n').trim();
+        }
+
+        // Full label processing pipeline (works for both live capture & uploaded photo)
+        function processLabelCanvas(labelCanvas, preLockedAsn, progressCb) {
+          var report = function (msg) {
+            if (progressCb) progressCb(msg);
+          };
+
+          var result = {
+            asn: preLockedAsn || '',
+            merchType: '',
+            department: '',
+            vendorCode: '',
+            mcNotes: '',
+            rawLog: ''
+          };
+
+          report('Checking ASN barcode...');
+          var barcodePromise = result.asn
+            ? Promise.resolve(result.asn)
+            : detectTopLeftAsnBarcode(labelCanvas);
+
+          return barcodePromise.then(function (barcodeAsn) {
+            if (barcodeAsn) {
+              result.asn = barcodeAsn;
+              result.rawLog += '[ASN Barcode] ' + barcodeAsn + '\n';
+            }
+            return getOcrWorker(report);
+          }).then(function (worker) {
+            // Generous crops calibrated to TJX blue label geometry (tolerant of handheld framing)
+            var asnTextCrop = buildEnhancedCrop(labelCanvas, 0.00, 0.00, 0.50, 0.18, 1.5, 1.5);
+            var midCrop     = buildEnhancedCrop(labelCanvas, 0.20, 0.24, 0.75, 0.57, 1.6, 1.6);
+            var vendorCrop  = buildEnhancedCrop(labelCanvas, 0.24, 0.69, 0.76, 0.835, 2.0, 1.8);
+            var mcCrop      = buildEnhancedCrop(labelCanvas, 0.00, 0.78, 0.98, 1.00, 1.8, 1.8);
+
+            var chain = Promise.resolve();
+
+            // 1. ASN text fallback (only if barcode wasn't already locked)
+            if (!result.asn) {
+              chain = chain.then(function () {
+                report('Reading ASN text...');
+                return worker.recognize(asnTextCrop).then(function (res) {
+                  var txt = (res && res.data && res.data.text) ? res.data.text.trim() : '';
+                  result.rawLog += '[ASN OCR]\n' + txt + '\n\n';
+                  result.asn = parseAsnText(txt);
+                });
+              });
+            }
+
+            // 2. Merch Type + Dept
+            chain = chain.then(function () {
+              report('Reading Merch Type & Dept...');
+              return worker.recognize(midCrop).then(function (res) {
+                var txt = (res && res.data && res.data.text) ? res.data.text.trim() : '';
+                result.rawLog += '[Merch & Dept OCR]\n' + txt + '\n\n';
+                var parsed = parseMerchAndDept(txt);
+                result.merchType = parsed.merchType;
+                result.department = parsed.department;
+              });
+            });
+
+            // 3. Vendor Code
+            chain = chain.then(function () {
+              report('Reading Vendor...');
+              return worker.recognize(vendorCrop).then(function (res) {
+                var txt = (res && res.data && res.data.text) ? res.data.text.trim() : '';
+                result.rawLog += '[Vendor OCR]\n' + txt + '\n\n';
+                result.vendorCode = parseVendorCode(txt, false);
+              });
+            });
+
+            // 4. MC Notes (inline + wrapped lines below)
+            chain = chain.then(function () {
+              report('Reading MC Notes...');
+              return worker.recognize(mcCrop).then(function (res) {
+                var txt = (res && res.data && res.data.text) ? res.data.text.trim() : '';
+                result.rawLog += '[MC Notes OCR]\n' + txt + '\n\n';
+                result.mcNotes = parseMcNotes(txt);
+              });
+            });
+
+            // 5. Automatic Full-Label Rescue Pass if any field was missed (handles shifted framing or layout drift)
+            chain = chain.then(function () {
+              var vendorNeedsText = !result.vendorCode || /^\d+$/.test(result.vendorCode);
+              var missingAny = !result.asn || !result.merchType || !result.department || vendorNeedsText || !result.mcNotes;
+              if (!missingAny) return;
+              report('Double-checking missed fields...');
+              var fullCrop = buildEnhancedCrop(labelCanvas, 0.00, 0.00, 0.78, 1.00, 1.2, 1.2);
+              return worker.recognize(fullCrop).then(function (res) {
+                var txt = (res && res.data && res.data.text) ? res.data.text.trim() : '';
+                result.rawLog += '[Full-Label Rescue OCR]\n' + txt + '\n';
+                if (!result.asn) result.asn = parseAsnText(txt);
+                if (!result.merchType || !result.department) {
+                  var p2 = parseMerchAndDept(txt);
+                  if (!result.merchType && p2.merchType) result.merchType = p2.merchType;
+                  if (!result.department && p2.department) result.department = p2.department;
+                }
+                if (!result.vendorCode || /^\d+$/.test(result.vendorCode)) {
+                  var vRescue = parseVendorCode(txt, true);
+                  if (vRescue && vRescue.length > (result.vendorCode || '').length) {
+                    result.vendorCode = vRescue;
+                  }
+                }
+                if (!result.mcNotes) result.mcNotes = parseMcNotes(txt);
+              });
+            });
+
+            return chain.then(function () {
+              return result;
+            });
+          });
+        }
+
+        function applyScanResultToForm(res) {
+          var found = [];
+
+          if (res.asn) {
+            $('asnInput').value = res.asn;
+            markScanned('asnInput', 'tagAsn');
+            found.push('ASN');
+          }
+          if (res.merchType && /^[1-9]$/.test(res.merchType)) {
+            $('merchType').value = res.merchType;
+            markScanned('merchType', 'tagMerch');
+            found.push('Merch Type ' + res.merchType);
+          }
+          if (res.department && /^\d+$/.test(res.department)) {
+            $('department').value = res.department;
+            markScanned('department', 'tagDept');
+            found.push('Dept ' + res.department);
+          }
+          if (res.vendorCode) {
+            $('vendorCode').value = res.vendorCode;
+            markScanned('vendorCode', 'tagVendor');
+            found.push('Vendor');
+          }
+          if (res.mcNotes) {
+            $('mcNotes').value = res.mcNotes;
+            markScanned('mcNotes', 'tagMc');
+            found.push('MC Notes');
+          }
+
+          $('ocrDebugPre').textContent = res.rawLog || '(no raw OCR text)';
+          $('ocrDebugWrap').classList.add('show');
+
+          if (found.length > 0) {
+            setFormScanStatus('Auto-filled: ' + found.join(', ') + '. Quick-check values below.');
+            buzz(35);
+            showToast('Scanned ' + found.length + ' field(s)');
+          } else {
+            setFormScanStatus('Could not read fields clearly. Try holding closer with even light, or type manually.');
+            buzz(15);
+            showToast('No fields matched - retry or enter manually');
+          }
+        }
+
+        // Live Camera Modal Controls
+        function stopCamera() {
+          if (liveBarcodeTimer) {
+            clearInterval(liveBarcodeTimer);
+            liveBarcodeTimer = null;
+          }
+          if (camStream) {
+            try {
+              camStream.getTracks().forEach(function (t) { t.stop(); });
+            } catch (_) {}
+            camStream = null;
+            camTrack = null;
+          }
+          torchOn = false;
+          var video = $('camVideo');
+          if (video) video.srcObject = null;
+          $('btnTorch').style.display = 'none';
+          $('btnTorch').textContent = '\u26a1 Flash: Off';
+          $('liveAsnPill').classList.remove('show');
+          $('guideBox').classList.remove('asn-locked');
+          setBusy(false);
+        }
+
+        function closeScannerModal() {
+          stopCamera();
+          $('scannerModal').classList.remove('open');
+        }
+
+        // Crop the live video element to match the exact on-screen .guide-box rectangle
+        function grabGuideFrameFromVideo() {
+          var video = $('camVideo');
+          var stage = video.parentElement;
+          var guide = $('guideBox');
+          var vw = video.videoWidth;
+          var vh = video.videoHeight;
+          if (!vw || !vh) return null;
+
+          var stageRect = stage.getBoundingClientRect();
+          var guideRect = guide.getBoundingClientRect();
+
+          // Compute object-fit: cover mapping from stage pixels to video pixels
+          var scale = Math.max(stageRect.width / vw, stageRect.height / vh);
+          var dispW = vw * scale;
+          var dispH = vh * scale;
+          var offsetX = (stageRect.width - dispW) / 2;
+          var offsetY = (stageRect.height - dispH) / 2;
+
+          var gx = guideRect.left - stageRect.left;
+          var gy = guideRect.top - stageRect.top;
+
+          var sx = Math.max(0, (gx - offsetX) / scale);
+          var sy = Math.max(0, (gy - offsetY) / scale);
+          var sw = Math.min(vw - sx, guideRect.width / scale);
+          var sh = Math.min(vh - sy, guideRect.height / scale);
+
+          var out = document.createElement('canvas');
+          out.width = 1420;
+          out.height = Math.round(1420 * (sh / Math.max(1, sw)));
+          out.getContext('2d').drawImage(video, sx, sy, sw, sh, 0, 0, out.width, out.height);
+          return out;
+        }
+
+        function startLiveBarcodeWatch() {
+          if (!barcodeDetector) return;
+          liveLockedAsn = '';
+          liveBarcodeTimer = setInterval(function () {
+            if (!camStream || $('scannerBusy').classList.contains('show')) return;
+            var frame = grabGuideFrameFromVideo();
+            if (!frame) return;
+            detectTopLeftAsnBarcode(frame).then(function (val) {
+              if (val && val !== liveLockedAsn) {
+                liveLockedAsn = val;
+                $('liveAsnPill').textContent = '\u2713 ASN Locked: ' + val;
+                $('liveAsnPill').classList.add('show');
+                $('guideBox').classList.add('asn-locked');
+                buzz(18);
+              }
+            });
+          }, 380);
+        }
+
+        function openScannerModal() {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showToast('Live camera not available - opening photo capture');
+            $('photoInput').click();
+            return;
+          }
+
+          liveLockedAsn = '';
+          $('scannerModal').classList.add('open');
+          setBusy(true, 'Starting rear camera...');
+
+          navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: 'environment' },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 }
+            },
+            audio: false
+          }).then(function (stream) {
+            camStream = stream;
+            var video = $('camVideo');
+            video.srcObject = stream;
+            var tracks = stream.getVideoTracks();
+            if (tracks && tracks.length > 0) {
+              camTrack = tracks[0];
+              try {
+                var caps = camTrack.getCapabilities ? camTrack.getCapabilities() : {};
+                if (caps && caps.torch) {
+                  $('btnTorch').style.display = 'inline-flex';
+                }
+              } catch (_) {}
+            }
+            return video.play();
+          }).then(function () {
+            setBusy(false);
+            startLiveBarcodeWatch();
+            // Pre-warm OCR worker in background while user aims
+            getOcrWorker().catch(function () {});
+          }).catch(function () {
+            closeScannerModal();
+            showToast('Camera permission denied - use Photo button instead', 3400);
+          });
+        }
+
+        function handleCaptureLive() {
+          var frame = grabGuideFrameFromVideo();
+          if (!frame) {
+            showToast('Camera frame not ready yet');
+            return;
+          }
+          buzz(25);
+          if (liveBarcodeTimer) {
+            clearInterval(liveBarcodeTimer);
+            liveBarcodeTimer = null;
+          }
+          setBusy(true, 'Reading carton label...');
+
+          processLabelCanvas(frame, liveLockedAsn, function (msg) {
+            setBusy(true, msg);
+          }).then(function (res) {
+            closeScannerModal();
+            applyScanResultToForm(res);
+          }).catch(function (err) {
+            closeScannerModal();
+            // Even if OCR fails (e.g. offline first run), preserve barcode ASN if locked
+            if (liveLockedAsn) {
+              applyScanResultToForm({ asn: liveLockedAsn, merchType: '', department: '', vendorCode: '', mcNotes: '', rawLog: '[ASN Barcode] ' + liveLockedAsn });
+              setFormScanStatus('ASN barcode scanned! OCR needs internet once to cache language pack.');
+            } else {
+              setFormScanStatus('Scan failed: ' + (err && err.message ? err.message : 'Unknown error'));
+            }
+          });
+        }
+
+        function handleToggleTorch() {
+          if (!camTrack || !camTrack.applyConstraints) return;
+          torchOn = !torchOn;
+          camTrack.applyConstraints({ advanced: [{ torch: torchOn }] }).then(function () {
+            $('btnTorch').textContent = torchOn ? '\u26a1 Flash: On' : '\u26a1 Flash: Off';
+          }).catch(function () {
+            torchOn = false;
+            showToast('Flash not supported on this device');
+          });
+        }
+
+        // Photo / File Upload fallback (auto-trims blue label if brown box border is visible)
+        function handlePhotoSelected(e) {
+          var file = e.target.files && e.target.files[0];
+          e.target.value = '';
+          if (!file) return;
+
+          closeScannerModal();
+          setFormScanStatus('Processing label photo locally...');
+
+          var img = new Image();
+          var objUrl = URL.createObjectURL(file);
+          img.onload = function () {
+            URL.revokeObjectURL(objUrl);
+            var rawCan = document.createElement('canvas');
+            var maxDim = 2000;
+            var scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+            rawCan.width = Math.round(img.naturalWidth * scale);
+            rawCan.height = Math.round(img.naturalHeight * scale);
+            rawCan.getContext('2d').drawImage(img, 0, 0, rawCan.width, rawCan.height);
+
+            var labelCan = autoTrimLabelCanvas(rawCan);
+
+            processLabelCanvas(labelCan, '', function (msg) {
+              setFormScanStatus(msg);
+            }).then(function (res) {
+              applyScanResultToForm(res);
+            }).catch(function (err) {
+              setFormScanStatus('Could not scan photo: ' + (err && err.message ? err.message : 'Unknown error'));
+            });
+          };
+          img.onerror = function () {
+            URL.revokeObjectURL(objUrl);
+            setFormScanStatus('Could not open selected image.');
+          };
+          img.src = objUrl;
+        }
+
+        // ==================== CSV EXPORT & SESSION LOG ====================
+
+        function buildCsvContent() {
+          var headers = [
+            'Run_ID',
+            'Date',
+            'Start_Time',
+            'End_Time',
+            'Shift',
+            'ASN',
+            'Merch_Type',
+            'Department',
+            'Vendor',
+            'Product_Group',
+            'Total_Units',
+            'Box_s',
+            'Detrash_s',
+            'Hang_Hanger_s',
+            'Ticket_Security_Tag_s',
+            'Hang_Onto_Jet_s',
+            'Total_s',
+            'Sec_per_Unit',
+            'Master_Polybag',
+            'Individual_Polybags',
+            'Cardboard_Divider',
+            'Tissue',
+            'MC_Notes'
+          ];
+
+          var lines = [headers.join(';')];
+          for (var i = 0; i < runs.length; i++) {
+            var r = runs[i];
+            var row = [
+              r.id,
+              formatDateDE(r.startedAt),
+              formatTimeDE(r.startedAt),
+              formatTimeDE(r.endedAt),
+              csvSafe(r.shift),
+              csvSafe(r.asn || ''),
+              csvSafe(r.merchType || ''),
+              csvSafe(getDeptValue(r)),
+              csvSafe(r.vendorCode || ''),
+              csvSafe(r.productGroup),
+              r.totalUnits,
+              r.open_s,
+              r.detrash_s,
+              r.hanger_s,
+              r.tag_s,
+              r.jet_s,
+              r.total_s,
+              formatCommaDecimal(r.secPerUnit, 2),
+              r.masterPolybag ? 'Yes' : 'No',
+              r.individualPolybags ? 'Yes' : 'No',
+              r.cardboardDivider ? 'Yes' : 'No',
+              r.tissue ? 'Yes' : 'No',
+              csvSafe(r.mcNotes || '')
+            ];
+            lines.push(row.join(';'));
+          }
+          return lines.join('\r\n');
+        }
+
+        function getCsvFilename() {
+          return 'DC_Time_Study_' + formatDateISO(Date.now()) + '.csv';
+        }
+
+        function downloadCsvFile() {
+          if (runs.length === 0) {
+            showToast('No recorded boxes to export yet');
+            return false;
+          }
+          var csv = '\uFEFF' + buildCsvContent();
+          var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = getCsvFilename();
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+          return true;
+        }
+
+        function copyTextSafe(text) {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return false; });
+          }
+          return Promise.resolve(false);
+        }
+
+        function handleEmailExport() {
+          if (runs.length === 0) {
+            showToast('No recorded boxes to email yet');
+            return;
+          }
+          var to = ($('recipientEmail').value || DEFAULT_EMAIL).trim();
+          prefs.email = to;
+          savePrefs();
+
+          downloadCsvFile();
+
+          var csvRaw = buildCsvContent();
+          var totalUnits = runs.reduce(function (acc, r) { return acc + r.totalUnits; }, 0);
+          var totalSec = runs.reduce(function (acc, r) { return acc + r.total_s; }, 0);
+          var avgBox = totalSec / runs.length;
+          var avgUnit = totalUnits > 0 ? totalSec / totalUnits : 0;
+
+          var subject = 'DC Time Study - ' + formatDateDE(Date.now()) + ' (' + runs.length + ' Boxes)';
+          var summaryHeader = [
+            'DC Garment Detrashing Time Study (' + formatDateDE(Date.now()) + ')',
+            'Boxes Measured: ' + runs.length + ' | Total Units: ' + totalUnits,
+            'Avg Time/Box: ' + formatCommaDecimal(avgBox, 1) + 's | Avg Sec/Unit: ' + formatCommaDecimal(avgUnit, 2) + 's',
+            'Backup File Saved: ' + getCsvFilename(),
+            '--------------------------------------------------'
+          ].join('\r\n');
+
+          var openMail = function (bodyText) {
+            var mailtoUrl = 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(bodyText);
+            showToast('CSV saved & opening email to ' + to, 3200);
+            setTimeout(function () { window.location.href = mailtoUrl; }, 250);
+          };
+
+          if (csvRaw.length <= 4200) {
+            openMail(summaryHeader + '\r\n\r\nCSV DATA (EU/DE Semicolon Format):\r\n' + csvRaw);
+          } else {
+            copyTextSafe(csvRaw).then(function () {
+              openMail(summaryHeader + '\r\n\r\nNote: Session has ' + runs.length + ' boxes (large dataset). Full CSV has been downloaded as ' + getCsvFilename() + ' and copied to your clipboard - please attach the file or paste here.');
+            });
+          }
+        }
+
+        function handleNativeShare() {
+          if (runs.length === 0) {
+            showToast('No recorded boxes to share yet');
+            return;
+          }
+          var to = ($('recipientEmail').value || DEFAULT_EMAIL).trim();
+          prefs.email = to;
+          savePrefs();
+
+          var csv = '\uFEFF' + buildCsvContent();
+          var filename = getCsvFilename();
+          var file = null;
+          try {
+            file = new File([csv], filename, { type: 'text/csv;charset=utf-8' });
+          } catch (_) { file = null; }
+
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            copyTextSafe(to).then(function (copied) {
+              navigator.share({
+                files: [file],
+                title: 'DC Time Study (' + formatDateDE(Date.now()) + ')',
+                text: 'DC Time Study CSV (' + runs.length + ' boxes) - Send to: ' + to
+              }).then(function () {
+                showToast(copied ? 'Shared! (' + to + ' copied to clipboard)' : 'CSV shared');
+              }).catch(function (err) {
+                if (err && err.name === 'AbortError') return;
+                downloadCsvFile();
+                showToast('CSV downloaded to Downloads');
+              });
+            });
+            return;
+          }
+
+          downloadCsvFile();
+          showToast('Direct file share not supported here - CSV downloaded instead', 3200);
+        }
+
+        function renderLogView() {
+          $('recipientEmail').value = prefs.email || DEFAULT_EMAIL;
+
+          var count = runs.length;
+          var totalUnits = runs.reduce(function (s, r) { return s + r.totalUnits; }, 0);
+          var totalSec = runs.reduce(function (s, r) { return s + r.total_s; }, 0);
+          var avgBox = count > 0 ? Math.round(totalSec / count) : 0;
+          var avgUnit = totalUnits > 0 ? totalSec / totalUnits : 0;
+
+          $('kpiBoxes').textContent = String(count);
+          $('kpiUnits').textContent = String(totalUnits);
+          $('kpiAvgBox').textContent = avgBox + 's';
+          $('kpiAvgUnit').textContent = formatCommaDecimal(avgUnit, 2);
+
+          var disabled = count === 0;
+          $('btnShareAndEmail').disabled = disabled;
+          $('btnNativeShare').disabled = disabled;
+          $('btnDownloadCsv').disabled = disabled;
+          $('btnClearAll').disabled = disabled;
+
+          var listEl = $('runList');
+          if (count === 0) {
+            listEl.innerHTML = '<div class="empty-state">No boxes logged yet.<br>Tap <strong>START</strong> on the timer screen to begin your first observation.</div>';
+            return;
+          }
+
+          var reversed = runs.slice().reverse();
+          var htmlParts = [];
+          for (var i = 0; i < reversed.length; i++) {
+            var r = reversed[i];
+            var flags = [];
+            if (r.masterPolybag) flags.push('Master Poly');
+            if (r.individualPolybags) flags.push('Indiv. Poly');
+            if (r.cardboardDivider) flags.push('Divider');
+            if (r.tissue) flags.push('Tissue');
+            var packStr = flags.length ? flags.join(', ') : 'No extra pack';
+            var deptLabel = getDeptValue(r);
+            var deptBadge = deptLabel ? ' (Dept ' + escapeHtml(deptLabel) + ')' : '';
+            var asnHtml = r.asn ? '<span>ASN: <strong>' + escapeHtml(r.asn) + '</strong></span>' : '';
+            var mtHtml = r.merchType ? '<span>MT: <strong>' + escapeHtml(r.merchType) + '</strong></span>' : '';
+            var vndHtml = r.vendorCode ? '<span>Vendor: <strong>' + escapeHtml(r.vendorCode) + '</strong></span>' : '';
+            var mcHtml = r.mcNotes ? '<div class="run-notes">MC Notes: ' + escapeHtml(r.mcNotes).replace(/\r?\n/g, ' | ') + '</div>' : '';
+
+            htmlParts.push(
+              '<div class="run-item">' +
+                '<div class="run-item-top">' +
+                  '<span class="run-meta">#' + r.id + ' &middot; ' + escapeHtml(r.productGroup) + deptBadge + '</span>' +
+                  '<span class="run-time-badge">' + r.total_s + 's &middot; ' + formatCommaDecimal(r.secPerUnit, 2) + ' s/u</span>' +
+                '</div>' +
+                '<div class="run-sub">' +
+                  '<span>' + formatDateDE(r.startedAt) + ' ' + formatTimeDE(r.startedAt) + '</span>' +
+                  '<span>Shift: ' + escapeHtml(r.shift) + '</span>' +
+                  '<span>Units: ' + r.totalUnits + '</span>' +
+                  mtHtml +
+                  vndHtml +
+                  asnHtml +
+                  '<span>' + packStr + '</span>' +
+                '</div>' +
+                mcHtml +
+                '<div class="run-steps">' +
+                  '<span>Box:' + r.open_s + 's | Det:' + r.detrash_s + 's | Hng:' + r.hanger_s + 's | Tag:' + r.tag_s + 's | Jet:' + r.jet_s + 's</span>' +
+                  '<button class="btn-del-mini" type="button" data-delete-id="' + r.id + '">Delete</button>' +
+                '</div>' +
+              '</div>'
+            );
+          }
+          listEl.innerHTML = htmlParts.join('');
+        }
+
+        // ==================== EVENT WIRING ====================
+
+        tileStart.addEventListener('click', handleStart);
+        tileEnd.addEventListener('click', handleEnd);
+
+        STEPS.forEach(function (step) {
+          stepTiles[step].addEventListener('click', function () {
+            handleStepTap(step);
+          });
+        });
+
+        $('btnResetTop').addEventListener('click', handleResetActive);
+        $('btnResume').addEventListener('click', handleResume);
+        $('btnDiscardBox').addEventListener('click', handleDiscardBox);
+        $('boxForm').addEventListener('submit', handleSaveBox);
+        $('totalUnits').addEventListener('input', updateLiveSecPerUnit);
+
+        $('department').addEventListener('input', function (e) {
+          var cleaned = e.target.value.replace(/\D/g, '');
+          if (e.target.value !== cleaned) e.target.value = cleaned;
+        });
+
+
+
+        // Scanner buttons
+        $('btnOpenScanner').addEventListener('click', openScannerModal);
+        $('btnCloseScanner').addEventListener('click', closeScannerModal);
+        $('btnCaptureLabel').addEventListener('click', handleCaptureLive);
+        $('btnTorch').addEventListener('click', handleToggleTorch);
+        $('btnPickPhoto').addEventListener('click', function () { $('photoInput').click(); });
+        $('btnModalPhotoFallback').addEventListener('click', function () {
+          closeScannerModal();
+          $('photoInput').click();
+        });
+        $('photoInput').addEventListener('change', handlePhotoSelected);
+
+        [
+          ['chkMasterPoly', 'lblMasterPoly'],
+          ['chkIndivPoly', 'lblIndivPoly'],
+          ['chkDivider', 'lblDivider'],
+          ['chkTissue', 'lblTissue']
+        ].forEach(function (pair) {
+          $(pair[0]).addEventListener('change', function (e) {
+            $(pair[1]).classList.toggle('checked', e.target.checked);
+            buzz(12);
+          });
+        });
+
+        $('btnOpenLog').addEventListener('click', function () {
+          renderLogView();
+          showView('log');
+        });
+
+        $('btnBackToTimer').addEventListener('click', function () {
+          if (state.status === 'review') showView('form');
+          else showView('timer');
+        });
+
+        $('recipientEmail').addEventListener('change', function (e) {
+          prefs.email = e.target.value.trim() || DEFAULT_EMAIL;
+          savePrefs();
+        });
+
+        $('btnShareAndEmail').addEventListener('click', handleEmailExport);
+        $('btnNativeShare').addEventListener('click', handleNativeShare);
+        $('btnDownloadCsv').addEventListener('click', function () {
+          if (downloadCsvFile()) {
+            showToast('Saved ' + getCsvFilename() + ' to Downloads');
+          }
+        });
+
+        $('btnClearAll').addEventListener('click', function () {
+          if (runs.length === 0) return;
+          if (!confirm('Delete all ' + runs.length + ' recorded boxes? Make sure you exported your CSV first!')) return;
+          runs = [];
+          saveRuns();
+          renderLogView();
+          showToast('All recorded boxes cleared');
+        });
+
+        $('runList').addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-delete-id]');
+          if (!btn) return;
+          var id = parseInt(btn.getAttribute('data-delete-id'), 10);
+          if (!confirm('Delete Box #' + id + '?')) return;
+          runs = runs.filter(function (r) { return r.id !== id; });
+          saveRuns();
+          renderLogView();
+          showToast('Box #' + id + ' deleted');
+        });
+
+        document.addEventListener('visibilitychange', function () {
+          if (document.hidden && camStream) {
+            closeScannerModal();
+          } else if (!document.hidden && state.status === 'running') {
+            renderTimer();
+          }
+        });
+
+        if ('serviceWorker' in navigator) {
+          window.addEventListener('load', function () {
+            navigator.serviceWorker.register('./sw.js').catch(function () {});
+          });
+        }
+
+        // Boot app
+        loadStorage();
+        logBadge.textContent = String(runs.length);
+        renderTimer();
+
+        if (state.status === 'running') {
+          startTicker();
+          showView('timer');
+        } else if (state.status === 'review') {
+          openClassificationForm();
+        } else {
+          showView('timer');
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
